@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вхід — AutoSalon</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><div class="login">
+<form id="f"><h1>AutoSalon</h1><p>Вхід в інформаційну систему автосалону</p>
+<label>Логін</label><input id="u" autocomplete="username" required><label>Пароль</label><input id="p" type="password" autocomplete="current-password" required>
+<div class="err" id="e"></div><div class="ok" id="m"></div><button class="btn p" style="width:100%;margin-top:18px">Увійти</button>
+<div class="sw">Немає облікового запису? <a id="go">Реєстрація</a></div>
+<div class="hint">Демо-доступ: admin / admin123 · manager1 / manager123 · buh / buh12345 · boss / boss12345</div></form>
+<form id="r" style="display:none"><h1>Реєстрація</h1><p>Новий обліковий запис потребує підтвердження адміністратора</p>
+<label>ПІБ</label><input id="rn" required minlength="3"><label>Логін (латиниця, цифри)</label><input id="ru" required minlength="3" pattern="[A-Za-z0-9_.]+">
+<label>Пароль (від 6 символів)</label><input id="rp" type="password" required minlength="6"><label>Повторіть пароль</label><input id="rq" type="password" required>
+<div class="err" id="re"></div><button class="btn p" style="width:100%;margin-top:18px">Зареєструватися</button>
+<div class="sw">Уже є обліковий запис? <a id="back">Увійти</a></div></form></div>
+<script>
+const $=i=>document.getElementById(i);
+if(localStorage.getItem("tok"))location.replace("/index.html");
+const show=r=>{$("f").style.display=r?"none":"";$("r").style.display=r?"":"none"};
+$("go").onclick=()=>show(true);$("back").onclick=()=>show(false);
+async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(typeof d.detail=="string"?d.detail:"Перевірте правильність заповнення полів");return d}
+$("f").onsubmit=async e=>{e.preventDefault();$("e").textContent="";$("m").textContent="";
+ try{const d=await post("/api/login",{username:$("u").value,password:$("p").value});localStorage.setItem("tok",d.token);localStorage.setItem("usr",JSON.stringify(d.user));location.href="/index.html"}catch(x){$("e").textContent=x.message}};
+$("r").onsubmit=async e=>{e.preventDefault();$("re").textContent="";
+ if($("rp").value!=$("rq").value){$("re").textContent="Паролі не збігаються";return}
+ try{await post("/api/register",{username:$("ru").value,full_name:$("rn").value,password:$("rp").value});e.target.reset();show(false);$("u").value="";$("m").textContent="Заявку надіслано. Увійти можна після підтвердження адміністратором."}catch(x){$("re").textContent=x.message}};
+</script></body></html>

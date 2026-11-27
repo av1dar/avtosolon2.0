@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Головна — AutoSalon</title><link rel="stylesheet" href="/static/style.css"></head>
+<body data-page="index"><aside id="nav"></aside><main><header><h1>Головна</h1><div class="sp"></div><div class="user" id="usr"></div></header>
+<div class="wrap" id="app"></div></main>
+<script src="/static/common.js"></script>
+<script>
+const $=A.$,esc=A.esc,isW=["admin","manager"].includes(A.user.role),isA=A.user.role=="admin";
+const run=f=>f().catch(e=>A.toast(e.message));
+
+run(async()=>{const s=await A.api("/api/stats");
+ const k=[["Автомобілі",s.cars],["Доступні",s.available],["Продані",s.sold],["Клієнти",s.clients],["Оформлені продажі",s.sales],["Сума продажів",A.money(s.total)],["Заплановані тест-драйви",s.planned_td]];
+ const sales=s.recent_sales.length?`<table><thead><tr><th>Дата</th><th>Автомобіль</th><th>Клієнт</th><th>Сума</th></tr></thead><tbody>${s.recent_sales.map(x=>`<tr><td>${A.date(x.date)}</td><td>${esc(x.car)}</td><td>${esc(x.client)}</td><td>${A.money(x.price)}</td></tr>`).join("")}</tbody></table>`:"<p>Продажів немає</p>";
+ $("app").innerHTML=`<div class="cards">${k.map(x=>`<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}</div>
+ <div class="two"><div class="box"><h3>Продажі за місяцями</h3>${A.bars(s.by_month.map(m=>[m.month,m.sum]))}</div>
+ <div class="box"><h3>Автомобілі за статусами</h3>${A.bars([["У наявності",s.available],["Зарезервовані",s.reserved],["Продані",s.sold]],false)}</div></div>
+ <div class="two"><div class="box"><h3>Останні продажі</h3>${sales}</div>
+ <div class="box"><h3>Найближчі тест-драйви</h3><ul class="l">${s.upcoming.map(t=>`<li>${A.date(t.start)} — ${esc(t.car)}<small>${esc(t.client)} · ${esc(t.manager)} · ${A.tdPill(t.status)}</small></li>`).join("")||"<li>Немає запланованих</li>"}</ul></div></div>
+ <div class="box"><h3>Нещодавно додані автомобілі</h3><ul class="l">${s.recent_cars.map(c=>`<li>${c.photo?`<img src="${esc(c.photo)}" alt="">`:""}<div>${esc(c.brand)} ${esc(c.model)}, ${c.year} — ${A.money(c.price)}<small>${A.CST[c.status]}</small></div></li>`).join("")}</ul></div>`});
+</script></body></html>

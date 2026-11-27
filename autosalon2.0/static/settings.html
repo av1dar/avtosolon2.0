@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Налаштування — AutoSalon</title><link rel="stylesheet" href="/static/style.css"></head>
+<body data-page="settings"><aside id="nav"></aside><main><header><h1>Налаштування</h1><div class="sp"></div><div class="user" id="usr"></div></header>
+<div class="wrap" id="app"></div></main>
+<script src="/static/common.js"></script>
+<script>
+const $=A.$,esc=A.esc,isW=["admin","manager"].includes(A.user.role),isA=A.user.role=="admin";
+const run=f=>f().catch(e=>A.toast(e.message));
+
+$("app").innerHTML=`<div class="box" style="max-width:460px;margin-bottom:22px"><h3>Змінити мій пароль</h3><form id="pf"><label style="font-size:12px;color:var(--mut)">Поточний пароль</label><input type="password" id="po" required style="margin-bottom:10px">
+<label style="font-size:12px;color:var(--mut)">Новий пароль (від 6 символів)</label><input type="password" id="pn" required minlength="6"><div class="err" id="pe"></div><div class="ft"><button class="btn p">Змінити пароль</button></div></form></div>${isA?'<h3 style="margin:0 0 12px">Користувачі системи</h3><div id="us"></div>':""}`;
+$("pf").onsubmit=async e=>{e.preventDefault();try{await A.api("/api/me/password",{method:"POST",body:JSON.stringify({old:$("po").value,new:$("pn").value})});$("pe").textContent="";e.target.reset();A.toast("Пароль змінено")}catch(x){$("pe").textContent=x.message}};
+if(isA)run(()=>A.crud({root:"us",url:"/api/users",write:true,edit:true,remove:false,addLabel:"Додати користувача",editLabel:"Редагування користувача",
+ cols:[["username","Логін"],["full_name","ПІБ"],["role","Роль",v=>A.ROLE[v]],["active","Статус",v=>v?A.pill("Активний","g"):A.pill("Заблокований","r")]],
+ fields:[{k:"username",t:"Логін",req:1},{k:"full_name",t:"ПІБ",req:1},{k:"role",t:"Роль",type:"select",opts:Object.entries(A.ROLE)},{k:"password",t:"Пароль (від 6 символів)",type:"password",reqNew:1,attrs:'minlength="6"'},{k:"active",t:"Обліковий запис активний",type:"checkbox",def:true}]}));
+</script></body></html>

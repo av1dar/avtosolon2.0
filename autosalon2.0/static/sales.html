@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Продажі — AutoSalon</title><link rel="stylesheet" href="/static/style.css"></head>
+<body data-page="sales"><aside id="nav"></aside><main><header><h1>Продажі</h1><div class="sp"></div><div class="user" id="usr"></div></header>
+<div class="wrap" id="app"></div></main>
+<script src="/static/common.js"></script>
+<script>
+const $=A.$,esc=A.esc,isW=["admin","manager"].includes(A.user.role),isA=A.user.role=="admin";
+const run=f=>f().catch(e=>A.toast(e.message));
+
+const pay=["Готівка","Картка","Банківський переказ","Кредит"].map(x=>[x,x]);
+const f=[{k:"car_id",t:"Автомобіль",src:"/api/cars",filter:c=>c.status!="sold",map:c=>[c.id,`${c.brand} ${c.model} ${c.year} — ${A.money(c.price)}`],wide:1},
+ {k:"client_id",t:"Клієнт",src:"/api/clients",map:c=>[c.id,c.full_name],wide:1}];
+if(isA)f.push({k:"manager_id",t:"Менеджер",src:"/api/managers",map:m=>[m.id,m.full_name],def:A.user.id});
+f.push({k:"date",t:"Дата продажу",type:"date",req:1,def:()=>new Date().toISOString().slice(0,10)},{k:"price",t:"Підсумкова вартість, $",type:"number",req:1,num:1,attrs:'min="1" step="any"'},{k:"payment",t:"Спосіб оплати",type:"select",opts:pay});
+run(()=>A.crud({url:"/api/sales",write:isW,edit:false,remove:isA,addLabel:"Оформити продаж",editLabel:"",fields:f,
+ cols:[["id","№"],["date","Дата",v=>A.date(v)],["car","Автомобіль"],["client","Клієнт"],["manager","Менеджер"],["payment","Оплата"],["price","Сума",v=>A.money(v)]]}));
+</script></body></html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каталог автомобілів — AutoSalon</title>
+<link rel="stylesheet" href="/static/style.css"></head><body data-page="catalog">
+<aside id="nav"></aside>
+<main><header><h1>Каталог автомобілів</h1><div class="sp"></div>
+<input class="search" id="q" type="search" placeholder="Пошук за маркою, моделлю або VIN">
+<div class="user" id="usr"></div></header>
+<div class="wrap">
+<div class="filters">
+<div><label>Марка</label><select id="brand"></select></div><div><label>Модель</label><select id="model"></select></div>
+<div><label>Рік випуску</label><select id="year"></select></div><div><label>Тип пального</label><select id="fuel"></select></div>
+<div><label>Коробка передач</label><select id="transmission"></select></div>
+<div><label>Ціна, $ (від – до)</label><div class="pr"><input id="pmin" type="number" min="0" placeholder="від"><input id="pmax" type="number" min="0" placeholder="до"></div></div>
+<div><label>Статус</label><select id="status"></select></div>
+<div style="align-self:end"><button class="btn" id="reset" style="width:100%">Скинути</button></div></div>
+<div class="bar"><span id="cnt"></span><button class="btn p" id="add">+ Додати автомобіль</button></div>
+<div class="grid" id="grid"></div></div></main>
+
+<div class="ov" id="mf"><form class="md" id="form" novalidate><h2 id="ft"></h2><div class="fg">
+<div><label>Марка *</label><input name="brand" required></div><div><label>Модель *</label><input name="model" required></div>
+<div><label>Рік випуску *</label><input name="year" type="number" min="1990" max="2030" required></div>
+<div><label>Пробіг, км *</label><input name="mileage" type="number" min="0" required></div>
+<div><label>Двигун *</label><input name="engine" placeholder="2.0 бензин" required></div>
+<div><label>Тип пального *</label><select name="fuel"><option>Бензин</option><option>Дизель</option><option>Гібрид</option><option>Електро</option></select></div>
+<div><label>Коробка передач *</label><select name="transmission"><option>Автомат</option><option>Механіка</option><option>Варіатор</option><option>Робот</option></select></div>
+<div><label>Ціна, $ *</label><input name="price" type="number" min="1" step="any" required></div>
+<div><label>VIN (17 символів) *</label><input name="vin" maxlength="17" minlength="17" required></div>
+<div><label>Статус</label><select name="status"></select></div>
+<div class="w"><label>Фотографія (файл або посилання)</label><input type="file" id="file" accept="image/*" style="margin-bottom:6px"><input name="photo" placeholder="https://… (необов’язково)"></div>
+<div class="w"><label>Опис</label><textarea name="description" rows="3"></textarea></div></div>
+<div class="err" id="err"></div><div class="ft"><button type="button" class="btn" data-close>Скасувати</button><button class="btn p">Зберегти</button></div></form></div>
+
+<div class="ov" id="mv"><div class="md"><div id="vb"></div><div class="ft"><button class="btn" data-close>Закрити</button></div></div></div>
+<div class="ov" id="mc"><div class="md sm"><h2>Видалити автомобіль?</h2><p id="ct" style="color:var(--mut)"></p><div class="ft"><button class="btn" data-close>Скасувати</button><button class="btn d" id="yes">Видалити</button></div></div></div>
+<div id="toast"></div>
+<script src="/static/common.js"></script>
+<script>
+if(!["admin","manager"].includes(A.user.role))document.body.classList.add("ro");
+
+const ST={available:"У наявності",reserved:"Зарезервований",sold:"Проданий"},$=i=>document.getElementById(i);
+const F=["q","brand","model","year","fuel","transmission","status","pmin","pmax"];let cars=[],all=[],editId=null,delId=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+Number(n).toLocaleString("uk-UA"),km=n=>Number(n).toLocaleString("uk-UA")+" км";
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove("on"),2600)}
+const api=(u,o)=>A.api(u,o);
+function ph(c){if(c.photo)return c.photo;const h=[...c.brand+c.model].reduce((a,x)=>a+x.charCodeAt(0)*7,0)%360;
+ return"data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='hsl(${h},18%,95%)'/><stop offset='1' stop-color='hsl(${h},18%,84%)'/></linearGradient><linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='hsl(${h},38%,52%)'/><stop offset='1' stop-color='hsl(${h},42%,30%)'/></linearGradient></defs><rect width='320' height='200' fill='url(#g)'/><rect y='150' width='320' height='50' fill='hsl(${h},12%,78%)'/><ellipse cx='162' cy='160' rx='128' ry='9' fill='#000' opacity='.18'/><circle cx='92' cy='140' r='24' fill='#11161d'/><circle cx='232' cy='140' r='24' fill='#11161d'/><path d='M40 140V122Q41 108 60 104L98 96Q112 70 140 66H196Q222 68 238 94L266 100Q282 104 282 124V140Z' fill='url(#b)'/><path d='M108 94Q118 76 140 74H160V94Z M168 74H194Q212 78 224 94H168Z' fill='#dbe8f3' opacity='.92'/><path d='M44 126H280' stroke='#fff' stroke-opacity='.25' stroke-width='1.5'/><rect x='268' y='110' width='12' height='7' rx='2' fill='#fff7cf'/><rect x='41' y='110' width='8' height='7' rx='2' fill='#d33'/><circle cx='92' cy='140' r='18' fill='#1b222b'/><circle cx='232' cy='140' r='18' fill='#1b222b'/><circle cx='92' cy='140' r='11' fill='#cfd6de'/><circle cx='232' cy='140' r='11' fill='#cfd6de'/><circle cx='92' cy='140' r='4' fill='#6b7788'/><circle cx='232' cy='140' r='4' fill='#6b7788'/></svg>`)}
+function query(){const p=new URLSearchParams();const m={q:"q",brand:"brand",model:"model",year:"year",fuel:"fuel",transmission:"transmission",status:"status",pmin:"price_min",pmax:"price_max"};
+ for(const k of F){const v=$(k).value.trim();if(v)p.set(m[k],v)}return p}
+function fill(id,first,vals,lab){const e=$(id),cur=e.value;e.innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(lab?lab[v]:v)}</option>`).join("");e.value=vals.map(String).includes(cur)?cur:""}
+function options(){const u=a=>[...new Set(a)].sort();const b=$("brand").value;
+ fill("brand","Усі марки",u(all.map(c=>c.brand)));fill("model","Усі моделі",u(all.filter(c=>!b||c.brand==b).map(c=>c.model)));
+ fill("year","Усі роки",u(all.map(c=>c.year)).reverse());fill("fuel","Будь-яке",u(all.map(c=>c.fuel)));
+ fill("transmission","Будь-яка",u(all.map(c=>c.transmission)));fill("status","Усі статуси",Object.keys(ST),ST)}
+async function load(){cars=await api("/api/cars?"+query());render()}
+async function reload(){all=await api("/api/cars");options();await load()}
+function render(){$("cnt").textContent=`Знайдено: ${cars.length}`;
+ $("grid").innerHTML=cars.length?cars.map(c=>`<article class="car"><div class="ph"><img loading="lazy" src="${esc(ph(c))}" alt="${esc(c.brand+" "+c.model)}" onerror="this.onerror=null;this.src='${ph({...c,photo:""}).replace(/'/g,"%27")}'"><span class="tag t-${c.status}">${ST[c.status]}</span></div>
+ <div class="cb"><h3>${esc(c.brand)} ${esc(c.model)} <span class="y">${c.year}</span></h3><div class="sp3"><span>Пробіг: ${km(c.mileage)}</span><span>${esc(c.engine)}</span><span>${esc(c.transmission)}</span><span>${esc(c.fuel)}</span></div>
+ <div class="price">${money(c.price)}</div><div class="act"><button class="btn" data-v="${c.id}">Переглянути</button><button class="btn" data-e="${c.id}">Редагувати</button></div></div></article>`).join(""):'<div class="empty">За вказаними умовами автомобілів не знайдено</div>'}
+const open=i=>$(i).classList.add("on"),close=()=>document.querySelectorAll(".ov").forEach(o=>o.classList.remove("on"));
+document.addEventListener("click",e=>{const t=e.target;if(t.dataset.close!==undefined||t.classList.contains("ov"))close();
+ if(t.dataset.v)view(+t.dataset.v);if(t.dataset.e)edit(+t.dataset.e)});
+function view(id){const c=cars.find(x=>x.id==id);$("vb").innerHTML=`<img src="${esc(ph(c))}" style="width:100%;border-radius:10px;aspect-ratio:16/9;object-fit:cover"><h2 style="margin-top:14px">${esc(c.brand)} ${esc(c.model)}, ${c.year}</h2>
+ <div class="price" style="font-size:22px;font-weight:700">${money(c.price)}</div><dl class="dl"><dt>Статус</dt><dd><select id="vs" style="max-width:220px">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k==c.status?"selected":""}>${v}</option>`).join("")}</select></dd>
+ <dt>Пробіг</dt><dd>${km(c.mileage)}</dd><dt>Двигун</dt><dd>${esc(c.engine)}</dd><dt>Пальне</dt><dd>${esc(c.fuel)}</dd><dt>Коробка передач</dt><dd>${esc(c.transmission)}</dd><dt>VIN</dt><dd>${esc(c.vin)}</dd><dt>Опис</dt><dd>${esc(c.description)||"—"}</dd></dl>
+ <div class="act"><button class="btn" id="ve">Редагувати</button><button class="btn d" id="vd">Видалити</button></div>`;open("mv");
+ $("vs").onchange=async e=>{try{await api(`/api/cars/${id}/status`,{method:"PATCH",body:JSON.stringify({status:e.target.value})});toast("Статус змінено");await reload()}catch(x){toast(x.message)}};
+ $("ve").onclick=()=>{close();edit(id)};$("vd").onclick=()=>{close();ask(c)}}
+function ask(c){delId=c.id;$("ct").textContent=`${c.brand} ${c.model} (${c.vin}) буде видалено без можливості відновлення.`;open("mc")}
+$("yes").onclick=async()=>{try{await api("/api/cars/"+delId,{method:"DELETE"});close();toast("Автомобіль видалено");await reload()}catch(x){toast(x.message)}};
+function form(c){const f=$("form");f.reset();$("err").textContent="";const s=f.elements.status;s.innerHTML=Object.entries(ST).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+ for(const k of ["brand","model","year","mileage","engine","fuel","transmission","price","status","vin","description","photo"])f.elements[k].value=c?c[k]:(k=="status"?"available":"");open("mf")}
+function edit(id){editId=id;$("ft").textContent="Редагування автомобіля";form(cars.find(x=>x.id==id)||all.find(x=>x.id==id))}
+$("add").onclick=()=>{editId=null;$("ft").textContent="Новий автомобіль";form(null)};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>1.5e6){$("err").textContent="Фото завелике (макс. 1,5 МБ)";e.target.value="";return}
+ const r=new FileReader();r.onload=()=>$("form").elements.photo.value=r.result;r.readAsDataURL(f)};
+$("form").onsubmit=async e=>{e.preventDefault();const f=e.target;if(!f.checkValidity()){f.reportValidity();return}
+ const d=Object.fromEntries(new FormData(f));delete d[""];d.year=+d.year;d.mileage=+d.mileage;d.price=+d.price;d.vin=d.vin.toUpperCase();
+ try{await api(editId?"/api/cars/"+editId:"/api/cars",{method:editId?"PUT":"POST",body:JSON.stringify(d)});close();toast(editId?"Зміни збережено":"Автомобіль додано");await reload()}catch(x){$("err").textContent=x.message}};
+let tm;F.forEach(k=>$(k).addEventListener(k=="q"||k=="pmin"||k=="pmax"?"input":"change",()=>{if(k=="brand"){$("model").value="";options()}clearTimeout(tm);tm=setTimeout(load,k=="q"?200:0)}));
+$("reset").onclick=()=>{F.forEach(k=>$(k).value="");options();load()};
+document.addEventListener("keydown",e=>{if(e.key=="Escape")close()});reload();
+</script></body></html>

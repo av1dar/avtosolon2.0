@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Звіти — AutoSalon</title><link rel="stylesheet" href="/static/style.css"></head>
+<body data-page="reports"><aside id="nav"></aside><main><header><h1>Звіти</h1><div class="sp"></div><div class="user" id="usr"></div></header>
+<div class="wrap" id="app"></div></main>
+<script src="/static/common.js"></script>
+<script>
+const $=A.$,esc=A.esc,isW=["admin","manager"].includes(A.user.role),isA=A.user.role=="admin";
+const run=f=>f().catch(e=>A.toast(e.message));
+
+$("app").innerHTML=`<div class="row"><div><label>Від</label><input type="date" id="df"></div><div><label>До</label><input type="date" id="dt"></div>
+<button class="btn p" id="ap">Застосувати</button><button class="btn" id="rs">Скинути</button><button class="btn" id="csv">Експорт у CSV</button></div><div id="rp"></div>`;
+const qs=()=>{const p=new URLSearchParams();if($("df").value)p.set("date_from",$("df").value);if($("dt").value)p.set("date_to",$("dt").value);return p.toString()};
+async function load(){const s=await A.api("/api/stats?"+qs()),ops=await A.api("/api/sales?"+qs());
+ $("rp").innerHTML=`<div class="cards"><div class="kpi"><span>Загальна сума продажів</span><b>${A.money(s.total)}</b></div><div class="kpi"><span>Кількість угод</span><b>${s.sales}</b></div><div class="kpi"><span>Середня вартість продажу</span><b>${A.money(s.avg)}</b></div></div>
+ <div class="two"><div class="box"><h3>Статистика за місяцями</h3>${A.bars(s.by_month.map(m=>[m.month,m.sum]))}</div>
+ <div class="box"><h3>Статистика за менеджерами</h3><table><thead><tr><th>Менеджер</th><th>Угод</th><th>Сума</th></tr></thead><tbody>${s.by_manager.map(m=>`<tr><td>${esc(m.manager)}</td><td>${m.count}</td><td>${A.money(m.sum)}</td></tr>`).join("")||'<tr><td colspan="3">Даних немає</td></tr>'}</tbody></table></div></div>
+ <div class="box"><h3>Фінансові операції</h3><table><thead><tr><th>Дата</th><th>Автомобіль</th><th>Клієнт</th><th>Менеджер</th><th>Оплата</th><th>Сума</th></tr></thead><tbody>${ops.map(x=>`<tr><td>${A.date(x.date)}</td><td>${esc(x.car)}</td><td>${esc(x.client)}</td><td>${esc(x.manager)}</td><td>${esc(x.payment)}</td><td>${A.money(x.price)}</td></tr>`).join("")||'<tr><td colspan="6">Операцій немає</td></tr>'}</tbody></table></div>`}
+$("ap").onclick=()=>run(load);$("rs").onclick=()=>{$("df").value=$("dt").value="";run(load)};
+$("csv").onclick=()=>run(async()=>{const r=await fetch("/api/reports/sales.csv?"+qs(),{headers:{Authorization:A.tok}});if(!r.ok)throw new Error("Не вдалося сформувати звіт");
+ const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="sales_report.csv";a.click();A.toast("Звіт експортовано")});
+run(load);
+</script></body></html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Тест-драйви — AutoSalon</title><link rel="stylesheet" href="/static/style.css"></head>
+<body data-page="testdrives"><aside id="nav"></aside><main><header><h1>Тест-драйви</h1><div class="sp"></div><div class="user" id="usr"></div></header>
+<div class="wrap" id="app"></div></main>
+<script src="/static/common.js"></script>
+<script>
+const $=A.$,esc=A.esc,isW=["admin","manager"].includes(A.user.role),isA=A.user.role=="admin";
+const run=f=>f().catch(e=>A.toast(e.message));
+
+const f=[{k:"car_id",t:"Автомобіль",src:"/api/cars",filter:c=>c.status!="sold",map:c=>[c.id,`${c.brand} ${c.model} ${c.year}`],wide:1},
+ {k:"client_id",t:"Клієнт",src:"/api/clients",map:c=>[c.id,c.full_name],wide:1}];
+if(isA)f.push({k:"manager_id",t:"Менеджер",src:"/api/managers",map:m=>[m.id,m.full_name],def:A.user.id});
+f.push({k:"start",t:"Дата і час",type:"datetime-local",req:1,def:()=>{const d=new Date(Date.now()+864e5-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,11)+"10:00"}},
+ {k:"duration",t:"Тривалість, хв",type:"number",req:1,num:1,def:30,attrs:'min="15" max="480" step="15"'},
+ {k:"status",t:"Статус",type:"select",opts:["Заплановано","Підтверджено","Завершено","Скасовано"].map(x=>[x,x])},{k:"notes",t:"Примітки",type:"textarea",wide:1});
+run(()=>A.crud({url:"/api/testdrives",write:isW,edit:true,remove:isW,addLabel:"Записати на тест-драйв",editLabel:"Редагування запису",fields:f,
+ cols:[["start","Дата і час",v=>A.date(v)],["car","Автомобіль"],["client","Клієнт"],["manager","Менеджер"],["duration","Тривалість",v=>v+" хв"],["status","Статус",v=>A.tdPill(v)]]}));
+</script></body></html>
